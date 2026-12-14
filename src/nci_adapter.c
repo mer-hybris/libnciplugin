@@ -160,6 +160,7 @@ struct nci_adapter_priv {
 #define THIS_TYPE NCI_TYPE_ADAPTER
 #define PARENT_TYPE NFC_TYPE_ADAPTER
 #define PARENT_CLASS nci_adapter_parent_class
+#define PARENT_CLASS_CALL(method) NFC_ADAPTER_CLASS(PARENT_CLASS)->method
 #define GET_THIS_CLASS(obj) G_TYPE_INSTANCE_GET_CLASS(obj, THIS_TYPE, \
         NciAdapterClass)
 
@@ -1556,8 +1557,7 @@ nci_adapter_list_params(
     if (!priv->supported_params) {
         priv->supported_params =
             nfc_adapter_param_list_merge(nci_adapter_param_ids,
-                 NFC_ADAPTER_CLASS(PARENT_CLASS)->list_params(adapter),
-                 NULL);
+                PARENT_CLASS_CALL(list_params)(adapter), NULL);
     }
     return priv->supported_params;
 }
@@ -1600,7 +1600,7 @@ nci_adapter_get_param(
     case NFC_ADAPTER_PARAM_COUNT:
         break;
     }
-    return NFC_ADAPTER_CLASS(PARENT_CLASS)->get_param(adapter, id);
+    return PARENT_CLASS_CALL(get_param)(adapter, id);
 }
 
 static
@@ -1666,7 +1666,16 @@ nci_adapter_set_params(
     GASSERT(np < G_N_ELEMENTS(nci_params));
     nci_params[np] = NULL;
     nci_core_set_params(self->nci, nci_params, reset);
-    NFC_ADAPTER_CLASS(PARENT_CLASS)->set_params(adapter, params, reset);
+    PARENT_CLASS_CALL(set_params)(adapter, params, reset);
+}
+
+static
+void
+nci_adapter_handle_power(
+    NfcAdapter* adapter)
+{
+    nci_adapter_state_check(THIS(adapter));
+    PARENT_CLASS_CALL(handle_power)(adapter);
 }
 
 /*==========================================================================*
@@ -1739,6 +1748,7 @@ nci_adapter_class_init(
     adapter_class->list_params = nci_adapter_list_params;
     adapter_class->get_param = nci_adapter_get_param;
     adapter_class->set_params = nci_adapter_set_params;
+    adapter_class->handle_power = nci_adapter_handle_power;
     object_class->dispose = nci_adapter_dispose;
     object_class->finalize = nci_adapter_finalize;
 }
