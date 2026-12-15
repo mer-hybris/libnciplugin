@@ -1,6 +1,6 @@
 Name: libnciplugin
 
-Version: 1.2.3
+Version: 1.2.4
 Release: 0
 Summary: Support library for NCI-based nfcd plugins
 License: BSD
