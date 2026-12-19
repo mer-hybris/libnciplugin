@@ -593,23 +593,34 @@ nci_adapter_schedule_mode_check(
 
 static
 void
+nci_adapter_discovery_check(
+    NciAdapter* self)
+{
+    NfcAdapter* adapter = &self->parent;
+
+    if (adapter->enabled &&
+        adapter->powered &&
+        !nfc_adapter_power_busy(adapter)) {
+        nci_core_set_state(self->nci, NCI_RFST_DISCOVERY);
+    }
+}
+
+static
+void
 nci_adapter_state_check(
     NciAdapter* self)
 {
     NciCore* nci = self->nci;
 
     if (nci->current_state == NCI_RFST_IDLE &&
-        nci->next_state == NCI_RFST_IDLE) {
-        NfcAdapter* adapter = &self->parent;
-
-        if (adapter->enabled && adapter->powered && adapter->power_requested) {
-            /*
-             * State machine may have switched to RFST_IDLE in the process of
-             * changing the operation mode or active technologies. Kick it
-             * back to RFST_DISCOVERY.
-             */
-            nci_core_set_state(self->nci, NCI_RFST_DISCOVERY);
-        }
+        nci->next_state == NCI_RFST_IDLE &&
+        !nci->busy) {
+        /*
+         * State machine may have switched to RFST_IDLE in the process of
+         * changing the operation mode or active technologies. Consider
+         * kicking it back to RFST_DISCOVERY.
+         */
+        nci_adapter_discovery_check(self);
     }
 }
 
@@ -1387,9 +1398,7 @@ nci_adapter_deactivate_target(
 {
     if (self && self->target == target && target) {
         nci_adapter_drop_target(self);
-        if (self->parent.powered) {
-            nci_core_set_state(self->nci, NCI_RFST_DISCOVERY);
-        }
+        nci_adapter_discovery_check(self);
     }
 }
 
@@ -1403,9 +1412,7 @@ nci_adapter_deactivate_initiator(
 
         if (priv->initiator == initiator) {
             nci_adapter_drop_initiator(self);
-            if (self->parent.powered) {
-                nci_core_set_state(self->nci, NCI_RFST_DISCOVERY);
-            }
+            nci_adapter_discovery_check(self);
         }
     }
 }
@@ -1440,8 +1447,8 @@ nci_adapter_submit_mode_request(
     priv->desired_mode = mode;
     priv->mode_change_pending = TRUE;
     nci_core_set_op_mode(self->nci, op_mode);
-    if (op_mode != NFC_OP_MODE_NONE && adapter->powered) {
-        nci_core_set_state(self->nci, NCI_RFST_DISCOVERY);
+    if (op_mode != NFC_OP_MODE_NONE) {
+        nci_adapter_state_check(self);
     }
     nci_adapter_schedule_mode_check(self);
     return TRUE;
